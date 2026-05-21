@@ -640,6 +640,7 @@ document.addEventListener("DOMContentLoaded", () => {
       fetchActivities();
     });
   });
+    fetchAnnouncements();
 
   // Open registration modal
   function openRegistrationModal(activityName) {
@@ -861,8 +862,171 @@ document.addEventListener("DOMContentLoaded", () => {
     setTimeRangeFilter,
   };
 
+  // Announcements elements
+  const announcementsBanner = document.getElementById("announcements-banner");
+  const manageAnnouncementsBtn = document.getElementById("manage-announcements-btn");
+  const announcementsModal = document.getElementById("announcements-modal");
+  const closeAnnouncementsModal = document.querySelector(".close-announcements-modal");
+  const announcementsList = document.getElementById("announcements-list");
+  const announcementForm = document.getElementById("announcement-form");
+  const announcementMessageInput = document.getElementById("announcement-message");
+  const announcementStartDateInput = document.getElementById("announcement-start-date");
+  const announcementEndDateInput = document.getElementById("announcement-end-date");
+  let editingAnnouncementId = null;
+
+  // Announcements logic
+  async function fetchAnnouncements() {
+    try {
+      const response = await fetch("/announcements/");
+      const data = await response.json();
+      displayAnnouncementsBanner(data);
+      if (currentUser) displayAnnouncementsList(data);
+    } catch (error) {
+      announcementsBanner.textContent = "Failed to load announcements.";
+    }
+  }
+
+  function displayAnnouncementsBanner(announcements) {
+    // Show the first non-expired announcement
+    const now = new Date();
+    const active = announcements.find(a => !a.end_date || new Date(a.end_date) > now);
+    announcementsBanner.textContent = active ? active.message : "";
+  }
+
+  function displayAnnouncementsList(announcements) {
+    announcementsList.innerHTML = "";
+    if (!announcements.length) {
+      announcementsList.innerHTML = `<div class=\"no-results\">No announcements yet.</div>`;
+      return;
+    }
+    announcements.forEach(a => {
+      const item = document.createElement("div");
+      item.className = "announcement-item";
+      item.innerHTML = `
+        <div><strong>Message:</strong> ${a.message}</div>
+        <div><strong>Start:</strong> ${a.start_date ? formatDateTime(a.start_date) : "-"}</div>
+        <div><strong>End:</strong> ${a.end_date ? formatDateTime(a.end_date) : "-"}</div>
+        <div class="announcement-actions">
+          <button data-id="${a.id}" class="edit-announcement-btn">Edit</button>
+          <button data-id="${a.id}" class="delete-announcement-btn">Delete</button>
+        </div>
+      `;
+      announcementsList.appendChild(item);
+    });
+    // Add listeners
+    announcementsList.querySelectorAll(".edit-announcement-btn").forEach(btn => {
+      btn.addEventListener("click", () => startEditAnnouncement(btn.dataset.id, announcements));
+    });
+    announcementsList.querySelectorAll(".delete-announcement-btn").forEach(btn => {
+      btn.addEventListener("click", () => deleteAnnouncement(btn.dataset.id));
+    });
+  }
+
+  function formatDateTime(dt) {
+    if (!dt) return "";
+    const d = new Date(dt);
+    return d.toLocaleString();
+  }
+
+  function openAnnouncementsModal() {
+    announcementsModal.classList.remove("hidden");
+    announcementsModal.classList.add("show");
+    announcementForm.reset();
+    editingAnnouncementId = null;
+    fetchAnnouncements();
+  }
+
+  function closeAnnouncementsModalHandler() {
+    announcementsModal.classList.remove("show");
+    setTimeout(() => {
+      announcementsModal.classList.add("hidden");
+      announcementForm.reset();
+      editingAnnouncementId = null;
+    }, 300);
+  }
+
+  function startEditAnnouncement(id, announcements) {
+    const a = announcements.find(x => x.id === id);
+    if (!a) return;
+    editingAnnouncementId = id;
+    announcementMessageInput.value = a.message;
+    announcementStartDateInput.value = a.start_date ? a.start_date.slice(0, 16) : "";
+    announcementEndDateInput.value = a.end_date ? a.end_date.slice(0, 16) : "";
+  }
+
+  async function saveAnnouncement(e) {
+    e.preventDefault();
+    const message = announcementMessageInput.value.trim();
+    const start_date = announcementStartDateInput.value ? new Date(announcementStartDateInput.value).toISOString() : null;
+    const end_date = announcementEndDateInput.value ? new Date(announcementEndDateInput.value).toISOString() : null;
+    if (!message || !end_date) {
+      alert("Message and end date are required.");
+      return;
+    }
+    try {
+      let url = "/announcements/";
+      let method = "POST";
+      let body = new URLSearchParams({ message, end_date });
+      if (start_date) body.append("start_date", start_date);
+      if (editingAnnouncementId) {
+        url += editingAnnouncementId;
+        method = "PUT";
+        body = new URLSearchParams({});
+        if (message) body.append("message", message);
+        if (end_date) body.append("end_date", end_date);
+        if (start_date) body.append("start_date", start_date);
+      }
+      const response = await fetch(url, { method, body });
+      if (!response.ok) throw new Error("Failed to save announcement");
+      fetchAnnouncements();
+      announcementForm.reset();
+      editingAnnouncementId = null;
+    } catch (error) {
+      alert("Failed to save announcement.");
+    }
+  }
+
+  async function deleteAnnouncement(id) {
+    if (!confirm("Delete this announcement?")) return;
+    try {
+      const response = await fetch(`/announcements/${id}`, { method: "DELETE" });
+      if (!response.ok) throw new Error("Failed to delete");
+      fetchAnnouncements();
+    } catch (error) {
+      alert("Failed to delete announcement.");
+    }
+  }
+
+  // Show/hide manage announcements button for signed-in users
+  function updateAnnouncementsUI() {
+    if (currentUser) {
+      manageAnnouncementsBtn.classList.remove("hidden");
+    } else {
+      manageAnnouncementsBtn.classList.add("hidden");
+    }
+  }
+
+  // Event listeners for announcements
+  manageAnnouncementsBtn.addEventListener("click", openAnnouncementsModal);
+  closeAnnouncementsModal.addEventListener("click", closeAnnouncementsModalHandler);
+  announcementForm.addEventListener("submit", saveAnnouncement);
+  window.addEventListener("click", (event) => {
+    if (event.target === announcementsModal) {
+      closeAnnouncementsModalHandler();
+    }
+  });
+
+  // Patch updateAuthUI to refresh announcements
+  const originalUpdateAuthUI = updateAuthUI;
+  window.updateAuthUI = function() {
+    if (typeof originalUpdateAuthUI === "function") originalUpdateAuthUI();
+    updateAnnouncementsUI();
+    fetchAnnouncements();
+  };
+
   // Initialize app
   checkAuthentication();
   initializeFilters();
   fetchActivities();
+  fetchAnnouncements();
 });

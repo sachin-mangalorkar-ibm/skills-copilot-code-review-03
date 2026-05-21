@@ -25,9 +25,16 @@
             <span id="display-name"></span>
             <button id="logout-button">Logout</button>
           </div>
+          <button id="manage-announcements-btn" class="icon-button hidden" style="margin-left: 12px;">
+            <span class="user-icon">📢</span>
+            <span>Announcements</span>
+          </button>
         </div>
       </div>
     </header>
+
+    <!-- Announcements Banner -->
+    <div id="announcements-banner"></div>
 
     <main>
       <section id="activities-container">
@@ -110,6 +117,30 @@
           </div>
           <input type="hidden" id="activity" value="" />
           <button type="submit">Register</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Announcements Modal -->
+    <div id="announcements-modal" class="modal hidden">
+      <div class="modal-content announcements-modal-content">
+        <span class="close-announcements-modal">&times;</span>
+        <h3>Manage Announcements</h3>
+        <div id="announcements-list"></div>
+        <form id="announcement-form">
+          <div class="form-group">
+            <label for="announcement-message">Message:</label>
+            <input type="text" id="announcement-message" required maxlength="200" />
+          </div>
+          <div class="form-group">
+            <label for="announcement-start-date">Start Date (optional):</label>
+            <input type="datetime-local" id="announcement-start-date" />
+          </div>
+          <div class="form-group">
+            <label for="announcement-end-date">End Date (required):</label>
+            <input type="datetime-local" id="announcement-end-date" required />
+          </div>
+          <button type="submit" id="save-announcement-btn">Save Announcement</button>
         </form>
       </div>
     </div>
