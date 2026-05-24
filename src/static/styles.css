@@ -133,6 +133,14 @@
   font-family: Arial, sans-serif;
 }
 
+.announcement-banner {
+  background-color: #4caf50;
+  color: white;
+  text-align: center;
+  padding: 15px;
+  font-weight: bold;
+}
+
 body {
   font-family: Arial, sans-serif;
   line-height: 1.4;
